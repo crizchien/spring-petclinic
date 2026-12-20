@@ -1,0 +1,11 @@
+name: JFrog Ping
+on: [push, workflow_dispatch]
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: jfrog/setup-jfrog-cli@v5.3.7
+        env:
+          JF_URL: ${{ secrets.JFROG_URL }}
+          JF_ACCESS_TOKEN: ${{ secrets.JFROG_ACCESS_TOKEN }}
+      - run: jf rt ping
