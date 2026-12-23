@@ -1,0 +1,49 @@
+name: JFrog CI Pipeline
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUILD_NAME: petclinic-build
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: jfrog/setup-jfrog-cli@v5.3.7
+        env:
+          JF_URL: ${{ secrets.JFROG_URL }}
+          JF_USER: ${{ secrets.JFROG_USER }}
+          JF_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+      - run: jf rt ping
+      - name: Configure Maven
+        run: |
+          jf mvnc \
+            --repo-resolve-releases=criz-maven-dev \
+            --repo-deploy-releases=criz-maven-dev-local \
+            --repo-resolve-snapshots=criz-maven-dev \
+            --repo-deploy-snapshots=criz-maven-dev-local
+      - name: Build and test
+        run: |
+          jf mvn clean verify \
+            --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+      - name: Build and push image
+        env:
+          JFROG_URL: ${{ secrets.JFROG_URL }}
+          IMAGE_SHA: ${{ github.sha }}
+        run: |
+          registry="${JFROG_URL#https://}"
+          registry="${registry%/}"
+          image="${registry}/crizdemo-docker-local/petclinic:${IMAGE_SHA}"
+          jf mvn spring-boot:build-image \
+            -Dspring-boot.build-image.imageName="$image" \
+            --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+          jf docker push "$image" \
+            --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+      - name: Publish build info
+        run: |
+          jf rt build-collect-env "$BUILD_NAME" "$BUILD_NUMBER"
+          jf rt build-publish "$BUILD_NAME" "$BUILD_NUMBER"

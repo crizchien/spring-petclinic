@@ -1,5 +1,8 @@
 name: JFrog CI Pipeline
 on: [push, workflow_dispatch]
+permissions:
+  id-token: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,8 +19,9 @@ jobs:
       - uses: jfrog/setup-jfrog-cli@v5.3.7
         env:
           JF_URL: ${{ secrets.JFROG_URL }}
-          JF_USER: ${{ secrets.JFROG_USER }}
-          JF_PASSWORD: ${{ secrets.JFROG_PASSWORD }}
+        with:
+          oidc-provider-name: crizchien/spring-petclinic@github # TODO: verify OIDC authentication
+          oidc-audience: jfrog-github
       - run: jf rt ping
       - name: Configure Maven
         run: |
