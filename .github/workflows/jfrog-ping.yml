@@ -47,7 +47,15 @@ jobs:
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
           jf docker push "$image" \
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+      - name: Set GitHub run ID property
+        run: |
+          jf rt set-props \
+            "crizdemo-docker-local/petclinic/${GITHUB_SHA}/manifest.json" \
+            "github.run_id=${GITHUB_RUN_ID}" \
+            --recursive=false --fail-no-op=true
       - name: Publish build info
         run: |
           jf rt build-collect-env "$BUILD_NAME" "$BUILD_NUMBER"
           jf rt build-publish "$BUILD_NAME" "$BUILD_NUMBER"
+      - name: Scan build with Xray
+        run: jf build-scan "$BUILD_NAME" "$BUILD_NUMBER"
